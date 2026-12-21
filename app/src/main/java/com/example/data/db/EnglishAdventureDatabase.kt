@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -31,7 +32,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ReviewEventEntity::class,
         SrsBurstAuditEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class EnglishAdventureDatabase : RoomDatabase() {
@@ -48,8 +49,17 @@ abstract class EnglishAdventureDatabase : RoomDatabase() {
                 INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
             }
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vocab_lexemes ADD COLUMN arabic_pronunciation TEXT")
+                db.execSQL("ALTER TABLE example_sentences ADD COLUMN arabic_pronunciation TEXT")
+                installIntegrityTriggers(db)
+            }
+        }
+
         private fun buildDatabase(context: Context): EnglishAdventureDatabase =
             Room.databaseBuilder(context, EnglishAdventureDatabase::class.java, DB_NAME)
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(IntegrityCallback)
                 .build()
 

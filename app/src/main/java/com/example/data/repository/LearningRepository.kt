@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import android.content.Context
 import android.os.SystemClock
+import com.example.data.db.CurriculumUnitEntity
 import com.example.data.db.EnglishAdventureDao
 import com.example.data.db.EnglishAdventureDatabase
 import com.example.data.db.ReviewEventEntity
@@ -10,7 +11,7 @@ import com.example.data.db.SrsBurstAuditEntity
 import com.example.data.db.SrsScheduleStateEntity
 import com.example.data.db.UnitSenseRow
 import com.example.data.db.WordLearningProfileEntity
-import com.example.data.seed.DemoArchitecturePack
+import com.example.data.seed.BookContentPackLoader
 import com.englishadventure.domain.grading.AnswerGrader
 import com.englishadventure.domain.grading.GradeResult
 import com.englishadventure.domain.mastery.MasteryEvaluator
@@ -42,16 +43,23 @@ import java.time.ZoneId
 import java.util.UUID
 
 data class LearningWordItem(
+    val orderIndex: Int = 0,
+    val unitId: String = "",
+    val unitOrderIndex: Int = 1,
+    val unitTitleAr: String = "",
+    val domainTag: String = "general",
     val senseId: String,
     val lexemeId: String,
     val surfaceForm: String,
     val partOfSpeech: String,
     val ipa: String?,
+    val pronunciationAr: String? = null,
     val contextLabelAr: String,
     val targetDefinition: String,
     val primaryTranslation: String,
     val acceptedTranslations: List<String>,
     val exampleEn: String?,
+    val examplePronAr: String? = null,
     val exampleAr: String?,
     val drawableResName: String?,
     val overallStatus: String,
@@ -75,13 +83,12 @@ class LearningRepository(
     private val evaluator: MasteryEvaluator = MasteryEvaluator(policy),
     private val wallClockMs: () -> Long = { System.currentTimeMillis() },
     private val elapsedRealtimeMs: () -> Long = { SystemClock.elapsedRealtime() },
-    private val bootSessionId: String = UUID.randomUUID().toString()
+    private val bootSessionId: String = UUID.randomUUID().toString(),
+    val profileId: String = BookContentPackLoader.DEFAULT_PROFILE_ID,
+    val pathId: String = BookContentPackLoader.BOOK_PATH_ID
 ) {
     private val dao: EnglishAdventureDao = database.dao()
     private val prefs = context.getSharedPreferences("ea_device_meta", Context.MODE_PRIVATE)
-
-    val profileId: String = DemoArchitecturePack.DEFAULT_PROFILE_ID
-    val pathId: String = DemoArchitecturePack.DEMO_PATH_ID
 
     private val deviceId: String by lazy {
         prefs.getString(KEY_DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
@@ -92,8 +99,10 @@ class LearningRepository(
     private var lastAnchor: BootClockAnchor? = null
 
     suspend fun ensureInitialized() = withContext(Dispatchers.IO) {
-        DemoArchitecturePack.seedIfEmpty(dao, wallClockMs())
+        BookContentPackLoader.seedIfMissing(context, database, wallClockMs())
     }
+
+    fun observeUnits(): Flow<List<CurriculumUnitEntity>> = dao.observeUnits(pathId)
 
     fun observeWords(): Flow<List<LearningWordItem>> = combine(
         dao.observeUnitSenses(pathId),
@@ -129,16 +138,23 @@ class LearningRepository(
                 .toMap()
 
             LearningWordItem(
+                orderIndex = row.orderIndex,
+                unitId = row.unitId,
+                unitOrderIndex = row.unitOrderIndex,
+                unitTitleAr = row.unitTitleAr,
+                domainTag = row.domainTag,
                 senseId = row.senseId,
                 lexemeId = row.lexemeId,
                 surfaceForm = row.surfaceForm,
                 partOfSpeech = row.partOfSpeech,
                 ipa = row.ipa,
+                pronunciationAr = row.arabicPronunciation,
                 contextLabelAr = row.contextLabelAr,
                 targetDefinition = row.targetDefinition,
                 primaryTranslation = primary,
                 acceptedTranslations = accepted,
                 exampleEn = ex?.sentenceText,
+                examplePronAr = ex?.arabicPronunciation,
                 exampleAr = ex?.supportTranslationAr,
                 drawableResName = row.drawableResName,
                 overallStatus = profile?.coreMeasuredStatus ?: "NEW",

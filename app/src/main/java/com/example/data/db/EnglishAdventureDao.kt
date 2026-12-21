@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class UnitSenseRow(
     val unitId: String,
+    val unitTitleAr: String,
+    val unitOrderIndex: Int,
     val pathId: String,
     val packId: String,
     val senseId: String,
@@ -17,6 +19,7 @@ data class UnitSenseRow(
     val surfaceForm: String,
     val partOfSpeech: String,
     val ipa: String?,
+    val arabicPronunciation: String?,
     val domainTag: String,
     val contextLabelAr: String,
     val targetDefinition: String,
@@ -73,6 +76,28 @@ interface EnglishAdventureDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertExample(entity: ExampleSentenceEntity)
 
+    // Batch inserts for fast transactional content-pack imports
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUnits(entities: List<CurriculumUnitEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertConcepts(entities: List<VocabConceptEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLexemes(entities: List<VocabLexemeEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSenses(entities: List<LexemeSenseEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUnitVocabRefs(entities: List<UnitVocabularyRefEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTranslations(entities: List<SenseTranslationEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExamples(entities: List<ExampleSentenceEntity>)
+
     // Strict insert methods (ABORT on FK violations — used in tests & PackImporter)
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertUnitVocabRefStrict(entity: UnitVocabularyRefEntity)
@@ -96,16 +121,28 @@ interface EnglishAdventureDao {
     @Query("SELECT COUNT(*) FROM learning_paths")
     suspend fun countPaths(): Int
 
+    @Query("SELECT COUNT(*) FROM learning_paths WHERE path_id = :pathId")
+    suspend fun countPathById(pathId: String): Int
+
+    @Query("SELECT COUNT(*) FROM unit_vocabulary_refs WHERE path_id = :pathId")
+    suspend fun countVocabRefsInPath(pathId: String): Int
+
+    @Query("SELECT * FROM curriculum_units WHERE path_id = :pathId AND is_active = 1 ORDER BY order_index ASC")
+    fun observeUnits(pathId: String): Flow<List<CurriculumUnitEntity>>
+
     // Scoped path vocabulary queries
     @Query(
         """
-        SELECT r.unit_id AS unitId, r.path_id AS pathId, r.pack_id AS packId,
+        SELECT r.unit_id AS unitId, u.title_text AS unitTitleAr, u.order_index AS unitOrderIndex,
+               r.path_id AS pathId, r.pack_id AS packId,
                s.sense_id AS senseId, s.lexeme_id AS lexemeId, s.bcp47 AS bcp47,
-               l.surface_form AS surfaceForm, l.part_of_speech AS partOfSpeech, l.ipa AS ipa,
+               l.surface_form AS surfaceForm, l.part_of_speech AS partOfSpeech,
+               l.ipa AS ipa, l.arabic_pronunciation AS arabicPronunciation,
                s.domain_tag AS domainTag, s.context_label_ar AS contextLabelAr,
                s.target_definition AS targetDefinition, img.drawable_res_name AS drawableResName,
                r.order_index AS orderIndex
         FROM unit_vocabulary_refs r
+        INNER JOIN curriculum_units u ON u.unit_id = r.unit_id
         INNER JOIN lexeme_senses s ON s.sense_id = r.sense_id
         INNER JOIN vocab_lexemes l ON l.lexeme_id = s.lexeme_id
         LEFT JOIN image_assets img ON img.image_asset_id = s.image_asset_id

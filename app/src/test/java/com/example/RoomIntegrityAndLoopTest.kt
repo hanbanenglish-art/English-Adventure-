@@ -52,7 +52,9 @@ class RoomIntegrityAndLoopTest {
             database = db,
             wallClockMs = { 1_700_000_000_000L },
             elapsedRealtimeMs = { 10_000L },
-            bootSessionId = "test-boot-1"
+            bootSessionId = "test-boot-1",
+            profileId = DemoArchitecturePack.DEFAULT_PROFILE_ID,
+            pathId = DemoArchitecturePack.DEMO_PATH_ID
         )
     }
 
@@ -167,7 +169,7 @@ class RoomIntegrityAndLoopTest {
 
     @Test
     fun fullLearningLoopPersistsRecallAndPolysemySeparately() = runBlocking {
-        repository.ensureInitialized()
+        DemoArchitecturePack.seedIfEmpty(db.dao())
         val initialWords = repository.observeWords().first()
         assertEquals(3, initialWords.size)
 
@@ -210,9 +212,11 @@ class RoomIntegrityAndLoopTest {
             database = firstDb,
             wallClockMs = { 1_700_000_000_000L },
             elapsedRealtimeMs = { 12_000L },
-            bootSessionId = "boot-a"
+            bootSessionId = "boot-a",
+            profileId = DemoArchitecturePack.DEFAULT_PROFILE_ID,
+            pathId = DemoArchitecturePack.DEMO_PATH_ID
         )
-        firstRepo.ensureInitialized()
+        DemoArchitecturePack.seedIfEmpty(firstDb.dao())
         val water = firstRepo.observeWords().first().first { it.senseId == "sense_water_drink" }
         val bankFin = firstRepo.observeWords().first().first { it.senseId == "sense_bank_finance" }
         val grade = firstRepo.submitRecallAnswer(bankFin, "مصرف", ttsAvailable = true)
@@ -232,7 +236,9 @@ class RoomIntegrityAndLoopTest {
             database = reopenedDb,
             wallClockMs = { 1_700_000_060_000L },
             elapsedRealtimeMs = { 72_000L },
-            bootSessionId = "boot-b"
+            bootSessionId = "boot-b",
+            profileId = DemoArchitecturePack.DEFAULT_PROFILE_ID,
+            pathId = DemoArchitecturePack.DEMO_PATH_ID
         )
         val afterRestart = reopenedRepo.observeWords().first()
         val finAfter = afterRestart.first { it.senseId == "sense_bank_finance" }
@@ -250,7 +256,7 @@ class RoomIntegrityAndLoopTest {
 
     @Test
     fun gameEventsDoNotMutateSrsOrMeasuredMastery() = runBlocking {
-        repository.ensureInitialized()
+        DemoArchitecturePack.seedIfEmpty(db.dao())
         val water = repository.observeWords().first().first { it.senseId == "sense_water_drink" }
 
         repository.submitGamePractice(
@@ -272,7 +278,7 @@ class RoomIntegrityAndLoopTest {
 
     @Test
     fun allFourV1TestsPersistDistinctSkills() = runBlocking {
-        repository.ensureInitialized()
+        DemoArchitecturePack.seedIfEmpty(db.dao())
         val water = repository.observeWords().first().first { it.senseId == "sense_water_drink" }
 
         repository.submitChoiceTest(water, SkillType.MEANING, ScheduleGroup.COMPREHENSION_VISUAL_MEANING, EvidenceChannel.OFFICIAL_ASSESSMENT, true, "ماء", true)
@@ -292,7 +298,7 @@ class RoomIntegrityAndLoopTest {
 
     @Test
     fun listeningTestRejectedWhenAudioUnavailableOrNotPlayed() = runBlocking {
-        repository.ensureInitialized()
+        DemoArchitecturePack.seedIfEmpty(db.dao())
         val water = repository.observeWords().first().first { it.senseId == "sense_water_drink" }
 
         val savedNoTts = repository.submitChoiceTest(
@@ -337,7 +343,7 @@ class RoomIntegrityAndLoopTest {
 
     @Test
     fun sentenceUsageTrackedAsDeferredNotAvailableInV1() = runBlocking {
-        repository.ensureInitialized()
+        DemoArchitecturePack.seedIfEmpty(db.dao())
         val bankFin = repository.observeWords().first().first { it.senseId == "sense_bank_finance" }
         repository.submitRecallAnswer(bankFin, "مصرف", ttsAvailable = true)
 

@@ -305,32 +305,35 @@ object DemoArchitecturePack {
         // Examples scoped to exact sense_id
         dao.insertExample(
             ExampleSentenceEntity(
-                "ex_bank_fin",
-                "sense_bank_finance",
-                DEMO_BASE_PACK_ID,
-                "en",
-                "I went to the bank to save money.",
-                "ذهبتُ إلى المصرف لأحفظ المال."
+                exampleId = "ex_bank_fin",
+                senseId = "sense_bank_finance",
+                packId = DEMO_BASE_PACK_ID,
+                bcp47 = "en",
+                sentenceText = "I went to the bank to save money.",
+                arabicPronunciation = null,
+                supportTranslationAr = "ذهبتُ إلى المصرف لأحفظ المال."
             )
         )
         dao.insertExample(
             ExampleSentenceEntity(
-                "ex_bank_riv",
-                "sense_bank_river",
-                DEMO_BASE_PACK_ID,
-                "en",
-                "We rested on the green bank of the river.",
-                "استرحنا على ضفة النهر الخضراء."
+                exampleId = "ex_bank_riv",
+                senseId = "sense_bank_river",
+                packId = DEMO_BASE_PACK_ID,
+                bcp47 = "en",
+                sentenceText = "We rested on the green bank of the river.",
+                arabicPronunciation = null,
+                supportTranslationAr = "استرحنا على ضفة النهر الخضراء."
             )
         )
         dao.insertExample(
             ExampleSentenceEntity(
-                "ex_water_1",
-                "sense_water_drink",
-                DEMO_BASE_PACK_ID,
-                "en",
-                "Please drink a glass of fresh water.",
-                "من فضلك اشرب كوباً من الماء العذب."
+                exampleId = "ex_water_1",
+                senseId = "sense_water_drink",
+                packId = DEMO_BASE_PACK_ID,
+                bcp47 = "en",
+                sentenceText = "Please drink a glass of fresh water.",
+                arabicPronunciation = null,
+                supportTranslationAr = "من فضلك اشرب كوباً من الماء العذب."
             )
         )
     }

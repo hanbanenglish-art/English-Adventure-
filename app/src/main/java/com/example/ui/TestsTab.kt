@@ -1,33 +1,37 @@
 package com.example.ui
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,409 +39,413 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.repository.LearningWordItem
-import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.englishadventure.domain.model.AnswerOutcome
 
 @Composable
 fun TestsTab(
-    state: MainUiState,
-    onSelectTestMode: (TestMode) -> Unit,
-    onSubmitChoice: (LearningWordItem) -> Unit,
-    onNextQuestion: () -> Unit,
-    onSpeakWord: (LearningWordItem) -> Unit,
-    onRecallInputChanged: (String) -> Unit,
+    uiState: MainUiState,
+    onSelectMode: (TestMode) -> Unit,
+    onSpeakWord: () -> Unit,
+    onSubmitChoice: (com.example.data.repository.LearningWordItem) -> Unit,
+    onUpdateRecallInput: (String) -> Unit,
     onCheckRecall: () -> Unit,
     onResetRecall: () -> Unit,
-    onBackToLearn: () -> Unit
+    onNextQuestion: () -> Unit
 ) {
-    val word = state.currentTestWord ?: return
-    val scroll = rememberScrollState()
+    val target = uiState.currentTestWord ?: return
+    val mode = uiState.testMode
+    val listeningLocked = mode == TestMode.LISTENING && (!uiState.ttsAvailable || !uiState.testHasPlayedAudio)
 
     Column(
         modifier = Modifier
-            .widthIn(max = 600.dp)
             .fillMaxSize()
-            .verticalScroll(scroll)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DemoHeaderBanner()
-
-        // 4 V1 Test Mode Selector
+        // 4 Test Mode Pills
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(
-                TestMode.VOCABULARY to R.string.test_vocab,
-                TestMode.IMAGE to R.string.test_image,
-                TestMode.LISTENING to R.string.test_listening,
-                TestMode.RECALL to R.string.test_recall
-            ).forEach { (mode, labelRes) ->
+                TestMode.VOCABULARY to stringResource(R.string.test_vocab),
+                TestMode.IMAGE to stringResource(R.string.test_image),
+                TestMode.LISTENING to stringResource(R.string.test_listening),
+                TestMode.RECALL to stringResource(R.string.test_recall)
+            ).forEach { (m, label) ->
                 FilterChip(
-                    selected = state.testMode == mode,
-                    onClick = { onSelectTestMode(mode) },
-                    label = { Text(stringResource(labelRes)) },
-                    modifier = Modifier.testTag("test_mode_${mode.name.lowercase()}")
+                    selected = mode == m,
+                    onClick = { onSelectMode(m) },
+                    label = {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                        }
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("test_mode_${m.name.lowercase()}")
                 )
             }
         }
 
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+        // Question Prompt Card
+        Card(
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (state.testMode == TestMode.IMAGE || state.testMode == TestMode.RECALL) {
-                    val resId = resolveDemoDrawable(word.drawableResName)
-                    if (resId != null) {
-                        Image(
-                            painter = painterResource(id = resId),
-                            contentDescription = stringResource(R.string.word_image_desc),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                WordConceptHeader(word = target, compact = true)
 
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    when (state.testMode) {
-                        TestMode.VOCABULARY -> {
-                            Text(stringResource(R.string.test_vocab_prompt), style = MaterialTheme.typography.titleMedium)
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = when (mode) {
+                        TestMode.VOCABULARY -> stringResource(R.string.test_vocab_prompt)
+                        TestMode.IMAGE -> stringResource(R.string.test_image_prompt)
+                        TestMode.LISTENING -> stringResource(R.string.test_listening_prompt)
+                        TestMode.RECALL -> stringResource(R.string.recall_prompt_title)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+
+                when (mode) {
+                    TestMode.VOCABULARY, TestMode.RECALL -> {
+                        LtrText(
+                            text = target.surfaceForm,
+                            style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (uiState.testChoiceFeedback != null || uiState.lastGrade != null) {
+                            target.pronunciationAr?.let { pron ->
                                 Text(
-                                    text = word.surfaceForm,
-                                    style = MaterialTheme.typography.displaySmall.copy(fontFamily = PlusJakartaSansFontFamily),
+                                    text = pron,
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            ContextPill(word.contextLabelAr)
-                            ChoiceOptionsList(
-                                options = state.testOptions,
-                                feedback = state.testChoiceFeedback,
-                                showArabicMeaning = true,
-                                optionsEnabled = !state.isSubmittingTest,
-                                onSelect = onSubmitChoice
-                            )
                         }
+                    }
 
-                        TestMode.IMAGE -> {
-                            Text(stringResource(R.string.test_image_prompt), style = MaterialTheme.typography.titleMedium)
-                            ContextPill(word.contextLabelAr)
-                            ChoiceOptionsList(
-                                options = state.testOptions,
-                                feedback = state.testChoiceFeedback,
-                                showArabicMeaning = true,
-                                optionsEnabled = !state.isSubmittingTest,
-                                onSelect = onSubmitChoice
-                            )
-                        }
-
-                        TestMode.LISTENING -> {
-                            Text(stringResource(R.string.test_listening_prompt), style = MaterialTheme.typography.titleMedium)
-                            if (!state.ttsAvailable || state.ttsErrorMessage) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                    TestMode.IMAGE -> {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = target.primaryTranslation,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (!target.exampleAr.isNullOrBlank()) {
                                     Text(
-                                        text = stringResource(R.string.listen_unavailable),
+                                        text = target.exampleAr,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(12.dp)
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
-                            if (state.ttsAvailable) {
-                                FilledTonalButton(
-                                    onClick = { onSpeakWord(word) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("test_listen_play_button")
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(if (state.testHasPlayedAudio) R.string.listen_again else R.string.tap_to_listen_hint))
-                                }
-                            }
-                            if (state.ttsAvailable && !state.testHasPlayedAudio) {
+                        }
+                    }
+
+                    TestMode.LISTENING -> {
+                        Spacer(Modifier.height(4.dp))
+                        Button(
+                            onClick = onSpeakWord,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .height(54.dp)
+                                .testTag("test_listen_button")
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.ttsAvailable) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+                                contentDescription = stringResource(R.string.listen_word)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (uiState.testHasPlayedAudio) stringResource(R.string.listen_again)
+                                else stringResource(R.string.listen_word),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                        if (!uiState.ttsAvailable || uiState.ttsErrorMessage) {
+                            Text(
+                                text = stringResource(R.string.listen_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center
+                            )
+                        } else if (!uiState.testHasPlayedAudio) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(
                                     text = stringResource(R.string.listen_required_before_answer),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            ContextPill(word.contextLabelAr)
-                            ChoiceOptionsList(
-                                options = state.testOptions,
-                                feedback = state.testChoiceFeedback,
-                                showArabicMeaning = false,
-                                optionsEnabled = state.ttsAvailable && state.testHasPlayedAudio && !state.isSubmittingTest,
-                                onSelect = onSubmitChoice
+                        }
+                    }
+                }
+            }
+        }
+
+        // Answer Area
+        if (mode == TestMode.RECALL) {
+            OutlinedTextField(
+                value = uiState.recallInput,
+                onValueChange = onUpdateRecallInput,
+                label = { Text(stringResource(R.string.recall_input_hint)) },
+                singleLine = true,
+                enabled = uiState.lastGrade == null,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onCheckRecall() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("recall_input")
+            )
+
+            if (uiState.lastGrade == null) {
+                Button(
+                    onClick = onCheckRecall,
+                    enabled = uiState.recallInput.isNotBlank() && !uiState.isSubmittingRecall,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("check_recall_button")
+                ) {
+                    Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.check_answer))
+                }
+            } else {
+                val grade = uiState.lastGrade
+                val (bg, fg, icon, msg) = when (grade.outcome) {
+                    AnswerOutcome.CORRECT -> Quad(
+                        MaterialTheme.colorScheme.tertiaryContainer,
+                        MaterialTheme.colorScheme.onTertiaryContainer,
+                        Icons.Filled.CheckCircle,
+                        stringResource(R.string.result_correct)
+                    )
+                    AnswerOutcome.WRONG_CONTEXT_SENSE -> Quad(
+                        MaterialTheme.colorScheme.secondaryContainer,
+                        MaterialTheme.colorScheme.onSecondaryContainer,
+                        Icons.Outlined.Info,
+                        stringResource(R.string.result_wrong_context)
+                    )
+                    else -> Quad(
+                        MaterialTheme.colorScheme.errorContainer,
+                        MaterialTheme.colorScheme.onErrorContainer,
+                        Icons.Outlined.Cancel,
+                        stringResource(R.string.result_wrong)
+                    )
+                }
+                Surface(shape = RoundedCornerShape(18.dp), color = bg, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(icon, contentDescription = null, tint = fg)
+                            Text(msg, style = MaterialTheme.typography.titleMedium, color = fg, modifier = Modifier.weight(1f))
+                        }
+                        Text(
+                            text = "${stringResource(R.string.correct_answer_label)}: ${target.primaryTranslation}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = fg
+                        )
+                        if (!target.exampleEn.isNullOrBlank()) {
+                            LtrText(
+                                text = target.exampleEn,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = fg.copy(alpha = 0.85f)
                             )
                         }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onResetRecall,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Text(stringResource(R.string.try_again))
+                    }
+                    Button(
+                        onClick = onNextQuestion,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(50.dp).testTag("test_next_button")
+                    ) {
+                        Text(stringResource(R.string.test_next_question))
+                    }
+                }
+            }
+        } else {
+            // 4 Choice Cards
+            val feedback = uiState.testChoiceFeedback
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                uiState.testOptions.forEach { option ->
+                    val isTarget = option.senseId == target.senseId
+                    val isSelected = feedback?.selectedSenseId == option.senseId
+                    val container = when {
+                        feedback == null -> MaterialTheme.colorScheme.surface
+                        isTarget -> MaterialTheme.colorScheme.tertiaryContainer
+                        isSelected && !feedback.isCorrect -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerLow
+                    }
+                    val border = when {
+                        feedback == null -> MaterialTheme.colorScheme.outlineVariant
+                        isTarget -> MaterialTheme.colorScheme.tertiary
+                        isSelected && !feedback.isCorrect -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    }
+                    val contentColor = when {
+                        feedback == null -> MaterialTheme.colorScheme.onSurface
+                        isTarget -> MaterialTheme.colorScheme.onTertiaryContainer
+                        isSelected && !feedback.isCorrect -> MaterialTheme.colorScheme.onErrorContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
 
-                        TestMode.RECALL -> {
-                            Text(stringResource(R.string.recall_prompt_title), style = MaterialTheme.typography.titleMedium)
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Text(
-                                        text = word.surfaceForm,
-                                        style = MaterialTheme.typography.displaySmall.copy(fontFamily = PlusJakartaSansFontFamily),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    FilledTonalButton(
-                                        onClick = { onSpeakWord(word) },
-                                        enabled = state.ttsAvailable
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.listen_word))
-                                    }
-                                }
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = container,
+                        border = BorderStroke(if (feedback != null && (isTarget || isSelected)) 1.5.dp else 1.dp, border),
+                        onClick = { onSubmitChoice(option) },
+                        enabled = feedback == null && !listeningLocked && !uiState.isSubmittingTest,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .testTag("test_option_${option.senseId}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            if (mode == TestMode.VOCABULARY) {
+                                Text(
+                                    text = option.primaryTranslation,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = contentColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                LtrText(
+                                    text = option.surfaceForm,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = contentColor,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
-                            ContextPill(word.contextLabelAr)
-                            OutlinedTextField(
-                                value = state.recallInput,
-                                onValueChange = onRecallInputChanged,
-                                placeholder = { Text(stringResource(R.string.recall_input_hint)) },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("recall_answer_input"),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { onCheckRecall() })
+                            if (feedback != null && isTarget) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                            } else if (feedback != null && isSelected && !feedback.isCorrect) {
+                                Icon(Icons.Outlined.Cancel, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = feedback != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (feedback?.isCorrect == true) MaterialTheme.colorScheme.tertiaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (feedback?.isCorrect == true) stringResource(R.string.result_correct)
+                                else "${stringResource(R.string.correct_answer_label)}: ${target.surfaceForm} — ${target.primaryTranslation}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (feedback?.isCorrect == true) MaterialTheme.colorScheme.onTertiaryContainer
+                                else MaterialTheme.colorScheme.onSurface
                             )
-                            Button(
-                                onClick = onCheckRecall,
-                                enabled = state.recallInput.isNotBlank() && !state.isSubmittingRecall && state.lastGrade == null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("check_recall_button")
-                            ) {
-                                Text(stringResource(R.string.check_answer))
+                            if (!target.exampleEn.isNullOrBlank()) {
+                                LtrText(
+                                    text = target.exampleEn,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            state.lastGrade?.let { grade ->
-                                RecallResultCard(
-                                    outcome = grade.outcome,
-                                    word = word,
-                                    onReset = onResetRecall,
-                                    onNext = onNextQuestion
+                            if (!target.exampleAr.isNullOrBlank()) {
+                                Text(
+                                    text = target.exampleAr,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
 
-                    // Choice feedback for Vocabulary / Image / Listening
-                    if (state.testMode != TestMode.RECALL) {
-                        state.testChoiceFeedback?.let { fb ->
-                            ChoiceResultBanner(
-                                isCorrect = fb.isCorrect,
-                                answerText = "${word.surfaceForm} — ${word.primaryTranslation} (${word.contextLabelAr})",
-                                savedNotice = stringResource(R.string.srs_saved_notice)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                MetricChip(stringResource(R.string.repetitions_label), "${word.repetitions}", Modifier.weight(1f))
-                                MetricChip(stringResource(R.string.ease_label), "%.2f".format(word.easeFactor), Modifier.weight(1f))
-                                MetricChip(stringResource(R.string.lapses_label), "${word.lapses}", Modifier.weight(1f))
-                            }
-                            Button(
-                                onClick = onNextQuestion,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("test_next_question_button")
-                            ) {
-                                Text(stringResource(R.string.test_next_question))
-                            }
-                        }
+                    Button(
+                        onClick = onNextQuestion,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("test_next_button")
+                    ) {
+                        Text(stringResource(R.string.test_next_question))
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
             }
         }
 
-        OutlinedButton(
-            onClick = onBackToLearn,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.back_to_learn))
-        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
-@Composable
-private fun ContextPill(contextAr: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(10.dp)
-    ) {
-        Text(
-            text = "${stringResource(R.string.sense_context_label)}: $contextAr",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
-    }
-}
-
-@Composable
-private fun ChoiceOptionsList(
-    options: List<LearningWordItem>,
-    feedback: ChoiceFeedback?,
-    showArabicMeaning: Boolean,
-    optionsEnabled: Boolean,
-    onSelect: (LearningWordItem) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
-            val isSelected = feedback?.selectedSenseId == option.senseId
-            val isTarget = feedback?.targetSenseId == option.senseId
-            val colors = when {
-                feedback != null && isTarget -> ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-                feedback != null && isSelected && !feedback.isCorrect -> ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                )
-                else -> ButtonDefaults.filledTonalButtonColors()
-            }
-            FilledTonalButton(
-                onClick = { onSelect(option) },
-                enabled = feedback == null && optionsEnabled,
-                colors = colors,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("choice_${option.senseId}")
-            ) {
-                if (showArabicMeaning) {
-                    Text("${option.primaryTranslation} • ${option.contextLabelAr}")
-                } else {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text("${option.surfaceForm} (${option.contextLabelAr})")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ChoiceResultBanner(isCorrect: Boolean, answerText: String, savedNotice: String) {
-    val container = if (isCorrect) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.errorContainer
-    val content = if (isCorrect) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onErrorContainer
-    Surface(
-        color = container,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
-                    contentDescription = null,
-                    tint = content
-                )
-                Text(
-                    text = stringResource(if (isCorrect) R.string.result_correct else R.string.result_wrong),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = content
-                )
-            }
-            Text(answerText, style = MaterialTheme.typography.bodyMedium, color = content)
-            Text(savedNotice, style = MaterialTheme.typography.labelMedium, color = content)
-        }
-    }
-}
-
-@Composable
-private fun RecallResultCard(
-    outcome: AnswerOutcome,
-    word: LearningWordItem,
-    onReset: () -> Unit,
-    onNext: () -> Unit
-) {
-    val isCorrect = outcome == AnswerOutcome.CORRECT
-    val isWrongContext = outcome == AnswerOutcome.WRONG_CONTEXT_SENSE
-    val container = when {
-        isCorrect -> MaterialTheme.colorScheme.tertiaryContainer
-        isWrongContext -> MaterialTheme.colorScheme.secondaryContainer
-        else -> MaterialTheme.colorScheme.errorContainer
-    }
-    val content = when {
-        isCorrect -> MaterialTheme.colorScheme.onTertiaryContainer
-        isWrongContext -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onErrorContainer
-    }
-    Surface(
-        color = container,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("recall_result_card")
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
-                    contentDescription = null,
-                    tint = content
-                )
-                Text(
-                    text = when {
-                        isCorrect -> stringResource(R.string.result_correct)
-                        isWrongContext -> stringResource(R.string.result_wrong_context)
-                        else -> stringResource(R.string.result_wrong)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = content
-                )
-            }
-            Text(
-                text = "${stringResource(R.string.correct_answer_label)}: ${word.primaryTranslation} (${word.acceptedTranslations.joinToString(" / ")})",
-                style = MaterialTheme.typography.bodyMedium,
-                color = content
-            )
-            Text(stringResource(R.string.srs_saved_notice), style = MaterialTheme.typography.labelMedium, color = content)
-        }
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onReset, modifier = Modifier.weight(1f).testTag("try_again_button")) {
-            Text(stringResource(R.string.try_again))
-        }
-        Button(onClick = onNext, modifier = Modifier.weight(1f).testTag("recall_next_word_button")) {
-            Text(stringResource(R.string.test_next_question))
-        }
-    }
-}
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

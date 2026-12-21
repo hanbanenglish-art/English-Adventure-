@@ -269,6 +269,7 @@ data class VocabLexemeEntity(
     @ColumnInfo(name = "plain_search_form") val plainSearchForm: String,
     @ColumnInfo(name = "part_of_speech") val partOfSpeech: String,
     val ipa: String? = null,
+    @ColumnInfo(name = "arabic_pronunciation") val arabicPronunciation: String? = null,
     @ColumnInfo(name = "is_active") val isActive: Boolean = true
 )
 
@@ -409,5 +410,6 @@ data class ExampleSentenceEntity(
     @ColumnInfo(name = "pack_id") val packId: String,
     val bcp47: String,
     @ColumnInfo(name = "sentence_text") val sentenceText: String,
+    @ColumnInfo(name = "arabic_pronunciation") val arabicPronunciation: String? = null,
     @ColumnInfo(name = "support_translation_ar") val supportTranslationAr: String
 )
