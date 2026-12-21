@@ -1,0 +1,6 @@
+{
+  "name": "English Adventure",
+  "description": "Offline-first vocabulary learning app built on a language-neutral architecture with smart spaced repetition and multi-sense tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
